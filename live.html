@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Ezra’s harbor</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Watch Ezra, an AI raccoon, go about his day in his own little harbor town.">
+<meta property="og:title" content="Watch Ezra live in his harbor"><meta property="og:image" content="https://ezratheraccoon.github.io/harbor.jpg"><meta name="theme-color" content="#083f49">
+<style>
+@font-face{font-family:Grandstander;font-weight:800;src:url(grandstander.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Nunito Sans";font-weight:200 1000;src:url(nunito.woff2) format("woff2");font-display:swap}
+:root{color-scheme:dark;--paper:#f3fbf8;--dark:#0b3038}*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:#0b3038;color:#f3fbf8;font:16px/1.5 "Nunito Sans",system-ui,sans-serif}
+h2,h3{font-family:Grandstander,"Trebuchet MS",sans-serif;font-weight:800;line-height:1.1;margin:0}p{margin:0}
+#scene{position:fixed;inset:0;overflow:hidden;background:#5b8fb0 url(harbor.jpg) 70% 40%/cover}#world{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;-webkit-user-select:none;user-select:none}
+button,a.b{font:inherit;font-weight:700;min-height:44px;border:0;border-radius:12px;padding:8px 14px;background:#083f49e6;color:#f3fbf8;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}button:hover,a.b:hover{background:#17707d}:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#tools{position:absolute;top:10px;left:10px;right:10px;display:flex;flex-wrap:wrap;gap:8px;z-index:2}
+#fade{position:absolute;inset:0;background:#0a1c26;pointer-events:none;opacity:0;z-index:1}
+#say,#say2{pointer-events:none;position:absolute;top:0;left:0;max-width:min(300px,78vw);background:var(--paper);color:var(--dark);padding:10px 14px;border-radius:16px;line-height:1.35;font-weight:700;font-size:15px;transition:opacity .4s;opacity:0}
+#say::after,#say2::after{content:"";position:absolute;left:var(--tip,50%);bottom:-9px;margin-left:-9px;border:9px solid transparent;border-top-color:var(--paper);border-bottom:0}
+#hint{position:absolute;left:50%;transform:translateX(-50%);bottom:110px;background:#083f49e6;border-radius:14px;padding:10px 16px;font-weight:700;width:max-content;max-width:calc(100% - 40px);text-align:center;opacity:0;transition:opacity .5s;pointer-events:none;z-index:2}#hint.on{opacity:1}
+#bar{position:absolute;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));max-width:680px;margin:auto;z-index:2;background:#083f49ee;border-radius:16px;padding:12px 16px;display:flex;gap:14px;align-items:center}#bar p{flex:1;line-height:1.4}#bar small{display:block;color:#b9dedb;font-size:14px}#bar button{background:#ff7a5c;color:#33100a;flex:none}
+#card,#days{position:absolute;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));max-width:600px;max-height:62%;overflow:auto;margin:auto;background:var(--paper);color:var(--dark);border-radius:16px;padding:16px 18px;z-index:3;display:grid;gap:10px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}header button{flex:none;background:var(--dark)}#cb p{margin-bottom:6px}#card .row button{background:#ff7a5c;color:#33100a}
+#days article{border-top:2px solid #0b30381f;padding-top:12px}#days time{font-weight:800;color:#b23a22}.holding #bar,.holding #hint,.holding #mode,.holding #door{display:none!important}
+</style></head><body>
+<div id="scene"><div id="say" aria-live="polite"></div><div id="say2"></div>
+<div id="tools"><a class="b" href="./">Back</a><button id="mode">Walk around</button><button id="door" hidden>Go in his house</button><button id="find" hidden>Back to him</button><button id="put" hidden>Put it back</button></div>
+<div id="fade"></div><div id="hint">Tap where you want to go. Drag to look around.</div>
+<div id="card" hidden><header><h3 id="ct"></h3><button id="cx">Close</button></header><div id="cb"></div></div>
+<div id="days" hidden><header><h2>His day</h2><button id="dx">Close</button></header><p>He decides what to do by himself. These are his own words.</p><div id="dl" style="display:grid;gap:14px"></div></div>
+<div id="bar"><p><span id="now">Finding Ezra</span><small id="ago"></small></p><button id="dy">His day</button></div></div>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),clamp=(v,a,b)=>Math.min(b,Math.max(a,Number.isFinite(+v)?+v:a));
+const WHERE={home:'at home',workshop:'in the workshop',market:'at the market',pier:'on the pier',lighthouse:'by the lighthouse'},DOING={sleep:'asleep',draw:'drawing',build:'building something',fish:'fishing',shop:'shopping',read:'reading',look:'having a look around',wander:'wandering',eat:'eating'};
+const col=c=>/^#[0-9a-f]{6}$/i.test(c)?c:'#3a363f',num=v=>Math.round(clamp(v,-20,120)*10)/10,pts=a=>(Array.isArray(a)?a:[]).flat().slice(0,60).map(num).join(' ');
+const pic=p=>(Array.isArray(p)?p:[]).slice(0,60).filter(s=>Array.isArray(s)&&'cerlp'.includes(s[0])&&s[0].length===1).map(s=>s[0]==='c'?`<circle cx="${num(s[1])}" cy="${num(s[2])}" r="${Math.abs(num(s[3]))}" fill="${col(s[4])}"/>`:s[0]==='e'?`<ellipse cx="${num(s[1])}" cy="${num(s[2])}" rx="${Math.abs(num(s[3]))}" ry="${Math.abs(num(s[4]))}" fill="${col(s[5])}"/>`:s[0]==='r'?`<rect x="${num(s[1])}" y="${num(s[2])}" width="${Math.abs(num(s[3]))}" height="${Math.abs(num(s[4]))}" rx="2" fill="${col(s[5])}"/>`:s[0]==='l'?`<polyline points="${pts(s[1])}" fill="none" stroke="${col(s[2])}" stroke-width="${clamp(s[3],1,12)}" stroke-linecap="round" stroke-linejoin="round"/>`:`<polygon points="${pts(s[1])}" fill="${col(s[2])}"/>`).join('');
+const mix=(a,b,t)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a.substr(i,2),16)*(1-t)+parseInt(b.substr(i,2),16)*t).toString(16).padStart(2,'0')).join('');
+const SKY=[[-18,'#0a1a33','#1d3a56','#142b3d','#123f52','#0a2836',.5,1],[-9,'#1c2f57','#5a5f86','#2f3f5c','#1f5468','#12394a',.36,.95],[-3,'#3f5590','#f08e78','#5d5a80','#3b7f8f','#1c5566',.2,.75],[4,'#5f8dc0','#ffbd8c','#8a7f9c','#4fa3ae','#1f7180',.06,.35],[14,'#58b0d4','#e6efe2','#76a6b0','#36a3b2','#15737f',0,0],[60,'#3f9fd0','#d9f1ea','#6fa9b0','#2f9fae','#12707f',0,0]];
+/* a made-up harbor: the sun keeps Eastern time, and the place itself is nowhere in particular */
+function sunAt(ms){const d=new Date(ms),n=(ms-Date.UTC(d.getUTCFullYear(),0,0))/864e5,r=Math.PI/180,dec=-23.44*Math.cos(2*Math.PI/365*(n+10))*r,h=((d.getUTCHours()+d.getUTCMinutes()/60-5-12+36)%24-12)*15,la=40*r;return{h,e:Math.asin(Math.sin(la)*Math.sin(dec)+Math.cos(la)*Math.cos(dec)*Math.cos(h*r))/r}}
+let S=null,things=[],log=[],near='',last=0,hush,hush2;
+function light(){const s=sunAt(Date.now()),e=clamp(s.e,-18,60);let i=0;while(i<SKY.length-2&&e>SKY[i+1][0])i++;const a=SKY[i],b=SKY[i+1],t=(e-a[0])/(b[0]-a[0]),c=k=>mix(a[k],b[k],t),n=k=>a[k]+(b[k]-a[k])*t,ph=((Date.now()/864e5+2440587.5-2451550.1)/29.530588853%1+1)%1,mh=((s.h-ph*360+540)%360+360)%360-180;
+ EZ.sky={top:c(1),low:c(2),w1:c(4),w2:c(5),dark:n(6),glow:n(7),e:s.e,h:s.h,mh,me:55*Math.cos(mh*Math.PI/180),phase:ph,sunCol:mix('#ff9a5c','#fff3dc',clamp(s.e/14,0,1))}}
+const EZ=window.EZ={get S(){return S},get things(){return things},get near(){return near},weather:{code:1,wind:7,temp:60},wet:'',sunAt,film:null,pic,sky:null,three:null,light,tide:()=>null,show,redraw(){}};
+const say=(t,s=14)=>{const b=$('say');clearTimeout(hush);b.textContent=t||'';b.style.opacity=t?1:0;if(t)hush=setTimeout(()=>b.style.opacity=0,s*1000)},reply=t=>{const b=$('say2');clearTimeout(hush2);b.textContent=t;b.style.opacity=t?1:0;if(t)hush2=setTimeout(()=>b.style.opacity=0,14000)};
+const day=t=>new Date(t).toLocaleString([],{weekday:'long',hour:'numeric',minute:'2-digit'}),ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<2?'just now':m<90?m+' minutes ago':m<2880?Math.round(m/60)+' hours ago':Math.round(m/1440)+' days ago'};
+function card(t,b){$('days').hidden=true;$('ct').textContent=t;$('cb').innerHTML=b;$('card').hidden=false}
+const at=p=>WHERE[p]||'at '+((S.places||[]).find(q=>q.id===p)?.name||'home');
+const SOUL=n=>`${n.busy?`<p><b>Right now:</b> ${esc(n.busy)}.</p>`:''}${n.wants?`<p><b>Wants:</b> ${esc(n.wants)}.</p>`:''}${n.trouble?`<p><b>Trouble:</b> ${esc(n.trouble)}.</p>`:''}${Object.entries(n.ties||{}).map(([k,v])=>`<p><b>About ${esc(k)}:</b> ${esc(v)}.</p>`).join('')}${(n.story||[]).slice(0,3).map(x=>`<p><b>${esc(day(x[0]))}:</b> ${esc(x[1])}${x[2]?'':' <i>Ezra doesn’t know.</i>'}</p>`).join('')}${n.hides?`<details><summary style="cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center">What Ezra doesn’t know</summary><p>${esc(n.hides)}.</p></details>`:''}`.replace(/\.\.<\/p>/g,'.</p>').replace(/Ezra/g,esc(S.name));
+function show(k,id){if(!S)return;const f=(a,g)=>(a||[]).find(g);let x;
+ if(k==='pet')card(S.name,`<p>${esc(log[0]?.diary||'He’s thinking.')}</p>`);
+ else if(k==='place')card((S.places||[]).find(q=>q.id===id)?.name||{home:'His house',workshop:'The workshop',market:'Nettie’s market',pier:'The pier',lighthouse:'The lighthouse'}[id]||'The harbor',`<p>${esc((S.places||[]).find(q=>q.id===id)?.why||(id===S.place?S.name+' is here now.':S.name+' comes here sometimes.'))}</p>`);
+ else if(k==='folk'&&(x=f(S.neighbors,n=>n.name===id)))card(x.name,`<p>${esc((x.who||'a neighbor').replace(/^./,c=>c.toUpperCase()))}. ${x.feels>50?'Adores him':x.feels>15?'Likes him':x.feels>-16?'Hasn’t made up their mind about him':x.feels>-51?'Is annoyed with him':'Has had enough of him'}.</p>${SOUL(x)}`);
+ else if(k==='thing'&&(x=f(things,t=>t.id===id))){card(x.title,`<p>${x.kind==='made'?'He made this.':x.kind==='gift'?'Somebody gave him this.':x.kind==='bought'?'He bought this with coins he earned.':'He brought this home.'}</p><div class="row" style="margin-top:10px"><button id="hl">Pick it up</button></div>`);$('hl').onclick=()=>EZ.three.hold(x)}
+ else if(k==='placed'&&(x=f(S.placed,q=>q.id===id)))card(x.name,`<p>${esc(x.why||'He put this here.')}</p>`)}
+function take(L,T){S=L;log=L.log;if(T)things=T;const top=log[0];near=top?.said&&Date.now()-top.t<36e5?top.said.split(':')[0]:'';
+ $('now').textContent=S.trip?`${S.name} is away exploring.`:`${S.name} is ${S.act==='sleep'?'asleep '+at(S.place):at(S.place)+', '+(DOING[S.act]||'thinking')}.`;$('ago').textContent=top?'Last thought '+ago(top.t):'';
+ $('dl').innerHTML=log.map(l=>`<article><time>${esc(day(l.t))}</time><p>${esc(l.diary)}</p></article>`).join('')||'<p>Nothing yet today.</p>';
+ if(top&&top.t!==last){last=top.t;EZ.three?.go(S.place,S.act);say(top.thought,20);if(top.said)setTimeout(()=>{say('');reply(top.said.replace(/^[^:]*:\s*/,''))},11000)}}
+const get=async f=>{const r=await fetch(f+'?'+Math.floor(Date.now()/6e4));if(!r.ok)throw 0;return r.json()};let stamp='';
+async function look(){try{const L=await get('life.json');take(L,L.things!==stamp?await get('things.json'):null);stamp=L.things}catch{if(!S){$('now').textContent='Ezra’s harbor isn’t answering.';$('ago').textContent='Try again in a few minutes.'}}}
+$('cx').onclick=()=>$('card').hidden=true;$('dx').onclick=()=>$('days').hidden=true;$('dy').onclick=()=>{$('card').hidden=true;$('days').hidden=false};
+setInterval(()=>{if(!document.hidden)look()},120000);
+let turn=0;setInterval(()=>{if(!S||S.trip||document.hidden||!EZ.three)return;if(S.act!=='sleep'&&Math.random()>.4)EZ.three.potter();if(++turn%3===0&&log.length)say(log[turn/3%Math.min(5,log.length)].thought)},16000);
+look().then(()=>import('./world.js')).then(()=>{if(S)$('scene').style.background='#5b8fb0';say(log[0]?.thought,20)}).catch(()=>{$('mode').hidden=true;$('ago').textContent+=' Your browser can’t show the 3D harbor, but you can still read his day.'});
+}
+</script></body></html>
